@@ -1,5 +1,5 @@
 // Offline support. The page itself is encrypted; this only stores the encrypted file.
-const CACHE = 'u19wc-20261215-c5aeed948d';
+const CACHE = 'u19wc-20261222-75e9f0c6ed';
 const CORE = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const WAIT_MS = 4000; // on a weak connection, show the saved copy after 4 s and update in the background
 
