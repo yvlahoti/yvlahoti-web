@@ -4,7 +4,7 @@ self.addEventListener('install', () => self.skipWaiting()); self.addEventListene
 const saved = () => new Promise((ok) => { const r = indexedDB.open('chitale-lock', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onerror = () => ok(null); r.onsuccess = () => { const q = r.result.transaction('k').objectStore('k').get('key'); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => ok(null); }; });
 const open = async (buf) => new Response(new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 async function ready(fresh) {
-  if (!key || Date.now() > until) { const s = await saved(); if (!s || Date.now() > s.until) return false; key = s.key; until = s.until; index = null; }
+  if (!key || Date.now() > until) { const s = await saved(); if (!s || Date.now() > s.until) return false; if (!s.bits) return false; key = await crypto.subtle.importKey('raw', s.bits, 'AES-GCM', false, ['decrypt']); until = s.until; index = null; }
   if (index && !fresh) return true;
   try { const r = await fetch(BASE + '/_x/index', { cache: 'no-cache' }); const tag = r.headers.get('etag'); if (index && tag && tag === index.tag) return true; const next = JSON.parse(new TextDecoder().decode(await open(await r.arrayBuffer()))); next.tag = tag; index = next; tidy(); return true; } catch { return !!index; }
 }
