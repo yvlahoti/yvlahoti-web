@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>Private prototype</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1rem;background:#FFCA08;color:#253237;font:18px/1.5 system-ui,sans-serif}main{width:100%;max-width:25rem;background:#fff;padding:1.6rem;border-radius:8px}h1{margin:0 0 .4rem;font-size:1.5rem;line-height:1.2}p{margin:0 0 1rem}label{font-weight:700}input,button{width:100%;min-height:48px;font:inherit;border-radius:6px}input{margin:.3rem 0 .8rem;padding:0 .8rem;border:2px solid #253237}button{border:0;background:#B80F16;color:#fff;font-weight:700;cursor:pointer}:focus-visible{outline:3px solid #253237;outline-offset:3px}#say{margin:.8rem 0 0;min-height:1.5em;font-weight:700}small{display:block;margin-top:.6rem}</style></head>
+<body><main><h1>Chitale Bandhu website, prototype</h1><p>For the team only. This is not the official site, and orders are not real.</p>
+<form><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required autofocus><button>Open</button><p id="say" role="status"></p></form><small>This device stays unlocked for 30 days.</small></main>
+<script>
+const BASE = '/chitale', SALT = '671e56e8352ce8401882e909aa38350d', ROUNDS = 600000;
+const say = (t) => { document.getElementById('say').textContent = t; }, bytes = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('chitale-lock', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const keep = async (v) => { const d = await db(); await new Promise((ok, no) => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').put(v, 'key'); t.oncomplete = ok; t.onerror = () => no(t.error); }); };
+const able = 'serviceWorker' in navigator && window.crypto && crypto.subtle && 'DecompressionStream' in window;
+if (!able) say('This browser cannot open it. Please use an up to date Safari or Chrome, not an in-app or private window.');
+document.querySelector('form').addEventListener('submit', async (e) => {
+  e.preventDefault(); if (!able) return; const b = document.querySelector('button'); b.disabled = true; say('Checking');
+  try {
+    const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(document.getElementById('p').value.trim()), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(SALT), iterations: ROUNDS }, raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const r = await fetch(BASE + '/_x/index', { cache: 'no-cache' }); if (!r.ok) throw new Error('net'); const buf = await r.arrayBuffer();
+    try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)); } catch { say('That is not the password. Try again.'); b.disabled = false; return; }
+    await keep({ key, until: Date.now() + 30 * 864e5 }); say('Opening');
+    const reg = await navigator.serviceWorker.register(BASE + '/sw.js', { scope: BASE + '/' }); await reg.update().catch(() => {});
+    const w = reg.installing || reg.waiting || reg.active; if (w.state !== 'activated') await new Promise((ok) => w.addEventListener('statechange', () => { if (w.state === 'activated') ok(); }));
+    location.reload();
+  } catch { say('Something went wrong. Check your connection and try again.'); b.disabled = false; }
+});
+</script></body></html>
